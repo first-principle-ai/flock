@@ -1,14 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useMessages } from './hooks/useMessages.js';
 import type { Message } from '../types.js';
 import { listChannels } from '../core/channels.js';
 import { listAgents } from '../core/agents.js';
-import { requireFlockDir } from '../core/workspace.js';
+import { findFlockDir } from '../core/workspace.js';
 import { createChannel } from '../core/channels.js';
 import { createAgent } from '../core/agents.js';
 import { createMessage } from '../core/messages.js';
 import { resolveIdentity } from '../core/identity.js';
-import { countReplies } from '../core/messages.js';
 import { getAgent } from '../core/agents.js';
 
 import Sidebar from './components/Sidebar.js';
@@ -25,17 +23,40 @@ export interface AppState {
   channels: string[];
   agents: string[];
   selectedChannel: string | null;
-  selectedThread: Message | null;  // root message of the open thread
+  selectedThread: Message | null;
   focus: Focus;
   showCreateChannel: boolean;
   showCreateAgent: boolean;
-  flockDir: string;
-  identity: string;
   notification: string | null;
 }
 
+// ─── No-workspace splash ──────────────────────────────────────────────────────
+
+function NoWorkspace(): React.ReactElement {
+  const { exit } = useApp();
+  useInput((input) => { if (input === 'q') exit(); });
+  return (
+    <Box flexDirection="column" padding={2}>
+      <Text bold color="red">No flock workspace found.</Text>
+      <Text> </Text>
+      <Text>Run the following to create one:</Text>
+      <Text color="cyan">  flock init</Text>
+      <Text> </Text>
+      <Text dimColor>Then re-launch the TUI.  [q] quit</Text>
+    </Box>
+  );
+}
+
+// ─── Main App ─────────────────────────────────────────────────────────────────
+
 export default function App(): React.ReactElement {
-  const flockDir = requireFlockDir();
+  const flockDir = findFlockDir();
+  if (!flockDir) return <NoWorkspace />;
+
+  return <AppInner flockDir={flockDir} />;
+}
+
+function AppInner({ flockDir }: { flockDir: string }): React.ReactElement {
   const identity = resolveIdentity();
 
   const [state, setState] = useState<AppState>({
@@ -46,8 +67,6 @@ export default function App(): React.ReactElement {
     focus: 'sidebar',
     showCreateChannel: false,
     showCreateAgent: false,
-    flockDir,
-    identity,
     notification: null,
   });
 
@@ -56,7 +75,7 @@ export default function App(): React.ReactElement {
   const termWidth = stdout?.columns ?? 120;
   const termHeight = stdout?.rows ?? 30;
 
-  // Refresh channels/agents periodically
+  // Refresh channels/agents list periodically
   useEffect(() => {
     const timer = setInterval(() => {
       setState(s => ({
@@ -77,7 +96,6 @@ export default function App(): React.ReactElement {
 
   // Global keyboard handler
   useInput((input, key) => {
-    // Modal overrides — handled inside modal components
     if (state.showCreateChannel || state.showCreateAgent) return;
 
     if (key.escape) {
@@ -109,10 +127,13 @@ export default function App(): React.ReactElement {
       return;
     }
 
-    // Tab to cycle focus between sidebar / channel / thread
     if (key.tab && state.focus !== 'input') {
       setState(s => {
-        const order: Focus[] = ['sidebar', 'channel', ...(s.selectedThread ? ['thread' as Focus] : [])];
+        const order: Focus[] = [
+          'sidebar',
+          'channel',
+          ...(s.selectedThread ? ['thread' as Focus] : []),
+        ];
         const idx = order.indexOf(s.focus);
         return { ...s, focus: order[(idx + 1) % order.length] };
       });
@@ -129,11 +150,7 @@ export default function App(): React.ReactElement {
   }, []);
 
   const openThread = useCallback((msg: Message) => {
-    setState(s => ({
-      ...s,
-      selectedThread: msg,
-      focus: 'thread',
-    }));
+    setState(s => ({ ...s, selectedThread: msg, focus: 'thread' }));
   }, []);
 
   const closeThread = useCallback(() => {
@@ -187,7 +204,7 @@ export default function App(): React.ReactElement {
   }, [flockDir]);
 
   // Layout sizing
-  const sidebarWidth = 20;
+  const sidebarWidth = 22;
   const hasThread = !!state.selectedThread;
   const contentWidth = termWidth - sidebarWidth;
   const channelPaneWidth = hasThread ? Math.floor(contentWidth * 0.5) : contentWidth;
@@ -203,8 +220,15 @@ export default function App(): React.ReactElement {
       {/* Main area */}
       <Box flexDirection="row" flexGrow={1} overflow="hidden">
         {/* Sidebar */}
-        <Box width={sidebarWidth} borderStyle="single" borderColor="gray" flexDirection="column" overflow="hidden">
+        <Box
+          width={sidebarWidth}
+          borderStyle="single"
+          borderColor={state.focus === 'sidebar' ? 'cyan' : 'gray'}
+          flexDirection="column"
+          overflow="hidden"
+        >
           <Sidebar
+            flockDir={flockDir}
             channels={state.channels}
             agents={state.agents}
             selectedChannel={state.selectedChannel}
@@ -214,7 +238,13 @@ export default function App(): React.ReactElement {
         </Box>
 
         {/* Channel pane */}
-        <Box width={channelPaneWidth} borderStyle="single" borderColor={state.focus === 'channel' ? 'cyan' : 'gray'} flexDirection="column" overflow="hidden">
+        <Box
+          width={channelPaneWidth}
+          borderStyle="single"
+          borderColor={state.focus === 'channel' ? 'cyan' : 'gray'}
+          flexDirection="column"
+          overflow="hidden"
+        >
           <ChannelPane
             flockDir={flockDir}
             channel={state.selectedChannel}
@@ -227,7 +257,13 @@ export default function App(): React.ReactElement {
 
         {/* Thread pane */}
         {hasThread && state.selectedThread && (
-          <Box width={threadPaneWidth} borderStyle="single" borderColor={state.focus === 'thread' ? 'cyan' : 'gray'} flexDirection="column" overflow="hidden">
+          <Box
+            width={threadPaneWidth}
+            borderStyle="single"
+            borderColor={state.focus === 'thread' ? 'cyan' : 'gray'}
+            flexDirection="column"
+            overflow="hidden"
+          >
             <ThreadPane
               flockDir={flockDir}
               channel={state.selectedChannel!}
@@ -241,7 +277,11 @@ export default function App(): React.ReactElement {
       </Box>
 
       {/* Input area */}
-      <Box borderStyle="single" borderColor={state.focus === 'input' ? 'cyan' : 'gray'} paddingX={1}>
+      <Box
+        borderStyle="single"
+        borderColor={state.focus === 'input' ? 'cyan' : 'gray'}
+        paddingX={1}
+      >
         <InputBar
           target={inputTarget}
           agents={state.agents}
@@ -253,15 +293,14 @@ export default function App(): React.ReactElement {
 
       {/* Status bar */}
       <Box paddingX={1}>
-        <Text dimColor>
-          {state.notification
-            ? <Text color="yellow">{state.notification}</Text>
-            : <Text>
-                <Text color="cyan">{identity}</Text>
-                <Text dimColor>  [i]input [c]channel [a]agent [Tab]focus [Esc]back [q]quit</Text>
-              </Text>
-          }
-        </Text>
+        {state.notification ? (
+          <Text color="yellow">{state.notification}</Text>
+        ) : (
+          <Text>
+            <Text color="cyan">{identity}</Text>
+            <Text dimColor>  [i]input  [c]channel  [a]agent  [Tab]focus  [Esc]back  [q]quit</Text>
+          </Text>
+        )}
       </Box>
 
       {/* Modals */}

@@ -22,6 +22,7 @@ export default function ChannelPane({
   onOpenThread,
   height,
 }: ChannelPaneProps): React.ReactElement {
+  // Show only root messages in the channel pane; replies live in ThreadPane
   const messages = useMessages(flockDir, channel, null, 1000);
   const [cursorIdx, setCursorIdx] = useState(0);
 
