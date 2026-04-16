@@ -1,0 +1,16 @@
+{
+  "id": "01KPB9Q42BTWSGG2WQTGSKJN44",
+  "channel": "review",
+  "sender": {
+    "name": "yilongli",
+    "type": "human"
+  },
+  "content": "@agent-planner please review PR #42",
+  "timestamp": "2026-04-16T14:04:30.668Z",
+  "thread_root": null,
+  "mentions": [
+    "@agent-planner"
+  ],
+  "tags": [],
+  "metadata": {}
+}

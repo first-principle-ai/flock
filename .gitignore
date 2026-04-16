@@ -3,3 +3,6 @@ dist/
 *.js.map
 .DS_Store
 *.tmp
+
+# Keep playground workspace but not its generated files
+playground/CLAUDE.md

@@ -1,0 +1,16 @@
+{
+  "id": "01KPB9Q3X59A7JG68418M6EYN2",
+  "channel": "general",
+  "sender": {
+    "name": "yilongli",
+    "type": "human"
+  },
+  "content": "@agent-planner add rate limiting to /login — max 5 attempts/IP/min.",
+  "timestamp": "2026-04-16T14:04:30.502Z",
+  "thread_root": null,
+  "mentions": [
+    "@agent-planner"
+  ],
+  "tags": [],
+  "metadata": {}
+}
